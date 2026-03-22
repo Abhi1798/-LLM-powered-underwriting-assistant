@@ -1,0 +1,42 @@
+cat > .gitignore << 'EOF'
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Environment variables - never commit your API keys
+.env
+
+# Vector database - rebuilt locally
+data/chroma_db/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Mac
+.DS_Store
+
+# Logs
+*.log
+
+# Streamlit
+.streamlit/
+
+# Pytest
+.pytest_cache/
+EOF

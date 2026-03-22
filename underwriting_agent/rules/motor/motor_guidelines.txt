@@ -1,0 +1,57 @@
+MOTOR INSURANCE UNDERWRITING GUIDELINES
+=======================================
+
+SECTION 1 - DRIVER AGE
+- Aged 25–70: standard terms apply.
+- Aged 21–24: young driver loading of 30%. Telematics policy recommended.
+- Aged 17–20: young driver loading of 50%. Telematics policy mandatory.
+- Aged 71–80: refer to senior underwriter. Loading of 20%.
+- Aged 81 and above: decline unless medical clearance provided.
+
+SECTION 2 - DRIVING LICENCE
+- Full licence held for 3+ years: standard terms.
+- Full licence held for 1–3 years: inexperienced driver loading of 15%.
+- Provisional licence only: decline for own policy. Must be named driver on another policy.
+- Foreign licence (non-EU): accept if converted within 12 months. Otherwise refer.
+- Licence suspended or revoked in past 5 years: decline.
+
+SECTION 3 - CLAIMS HISTORY
+- No claims in past 5 years: standard terms. Apply no-claims discount.
+- 1 at-fault claim in past 3 years: loading of 20%.
+- 2 at-fault claims in past 3 years: loading of 50%. Refer.
+- 3 or more at-fault claims in past 3 years: decline.
+- Any fraudulent claim history: decline immediately.
+
+SECTION 4 - CONVICTIONS AND PENALTIES
+- Minor speeding (SP30, up to 6 points): loading of 15%.
+- Serious speeding (SP50, 6+ points): refer to senior underwriter.
+- Drink driving (DR10) in past 5 years: decline.
+- Careless or dangerous driving conviction: decline.
+- Uninsured driving conviction (IN10): decline.
+
+SECTION 5 - VEHICLE TYPE
+- Standard private car (up to 2000cc engine): standard terms.
+- Performance car (2001–3500cc, or 0–60 in under 6 seconds): loading of 25%.
+- Supercar or exotic vehicle (value over £80,000): refer to specialist underwriter.
+- Modified vehicles (non-standard modifications): refer. Undisclosed modifications void the policy.
+- Electric vehicles: standard terms. Note battery replacement cover.
+- Commercial vehicles used privately: decline under private motor policy.
+
+SECTION 6 - VEHICLE USE
+- Social, domestic, and pleasure only: standard terms.
+- Commuting included: standard terms.
+- Business use (class 1): loading of 10%.
+- Business use (class 2 — multiple business locations): loading of 20%. Refer if high mileage.
+- Hire and reward (taxi, Uber): decline under standard policy. Commercial policy required.
+
+SECTION 7 - ANNUAL MILEAGE
+- Under 8,000 miles: low mileage discount of 10%.
+- 8,000–15,000 miles: standard terms.
+- 15,001–25,000 miles: loading of 10%.
+- Over 25,000 miles: refer. High mileage policy may apply.
+
+SECTION 8 - VEHICLE SECURITY AND STORAGE
+- Garaged overnight: discount of 5%.
+- Parked on private driveway: standard terms.
+- Parked on public road in high-crime postcode: loading of 10%.
+- No immobiliser on vehicle over £15,000: loading of 10%.
