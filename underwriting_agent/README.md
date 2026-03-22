@@ -1,8 +1,8 @@
 # AI Underwriting Agent
 
-An agentic AI system that automates the underwriting assessment process for **travel** and **motor** insurance applications using GPT-4o, LangChain, and Retrieval-Augmented Generation (RAG).
+An agentic AI system that automates insurance underwriting decisions for **travel** and **motor** applications using GPT-4o, LangChain, and RAG (Retrieval-Augmented Generation).
 
-Built as a portfolio project demonstrating the use of LLMs in insurance underwriting — directly relevant to the Allianz Partners data science working student role.
+Upload a PDF application → get an instant **Accept / Refer / Decline** decision with a risk score, flags, and a plain-English letter to the applicant.
 
 ---
 
@@ -44,8 +44,143 @@ PDF Upload
   agent/decision.py  → GPT-4o produces Accept/Refer/Decline + letter
     │
     ▼
-[Streamlit UI]
-  app/streamlit_app.py → Interactive web interface
+[FastAPI]
+  api/main.py        → Serves the result as JSON
+    │
+    ▼
+[Frontend]
+  frontend/index.html → Displays decision, score, flags, letter
+
+```
+----
+
+## Prerequisites
+
+- Python 3.11+
+- An OpenAI API key (GPT-4o access) — get one at https://platform.openai.com
+
+---
+
+## Running locally
+
+### 1. Clone the repo
+
+```bash
+git clone https://github.com/username/underwriting-agent.git
+cd underwriting-agent/underwriting_agent
+```
+
+### 2. Create and activate a virtual environment
+
+```bash
+python -m venv venv
+
+# Mac / Linux
+source venv/bin/activate
+
+# Windows
+venv\Scripts\activate
+```
+
+You should see (venv) in your terminal prompt.
+
+### 3. Install dependencies
+
+```bash
+pip install -r requirements.txt
+pip install langchain-text-splitters
+```
+
+### 4. Add your OpenAI API key
+
+```bash
+cp .env.example .env
+nano .env
+```
+
+Replace the placeholder with your real key:
+
+```
+OPENAI_API_KEY=sk-proj-xxxxxxxxxxxxxxxx
+```
+
+Save with Ctrl+O → Enter → Ctrl+X.
+
+Then export it for the current session:
+
+```bash
+export OPENAI_API_KEY="sk-proj-xxxxxxxxxxxxxxxx"
+```
+
+### 5. Build the vector store (one-time only)
+
+This indexes the underwriting guidelines into ChromaDB:
+
+```bash
+PYTHONPATH=. python -c "from rules.vector_store import build_vector_store; build_vector_store()"
+```
+
+You should see: Vector store built: X rule chunks indexed.
+
+### 6. Start the API
+
+```bash
+PYTHONPATH=. uvicorn api.main:app --reload --port 8000
+```
+
+API is now running at http://localhost:8000
+Interactive docs at http://localhost:8000/docs
+
+### 7. Open the frontend
+
+Open frontend/index.html directly in your browser — no server needed.
+
+Make sure the API URL field at the top shows http://localhost:8000.
+
+Upload any PDF from data/sample_pdfs/ and click Run Underwriting Assessment.
+
+---
+
+## Test PDFs
+
+Four sample applications are included in data/sample_pdfs/:
+
+| File | Applicant | Key risk factors | Expected result |
+|---|---|---|---|
+| travel_accept.pdf | Emma Müller, 34 | Japan, 14 days, no conditions | ACCEPT |
+| travel_decline.pdf | Robert Bauer, 80 | Sudan, active cancer, surgery planned | DECLINE |
+| motor_accept.pdf | Sophie Wagner, 36 | VW Golf, 9yr NCD, garaged | ACCEPT |
+| motor_refer.pdf | Lukas Hoffmann, 22 | BMW, 1 claim, SP30 conviction | REFER |
+
+---
+
+## Project structure
+
+```
+underwriting_agent/
+├── api/
+│   └── main.py                   # FastAPI backend
+├── frontend/
+│   └── index.html                # Static frontend (works on GitHub Pages)
+├── ingestion/
+│   ├── pdf_parser.py             # PDF text extraction + type detection
+│   └── text_cleaner.py           # Text normalisation
+├── rules/
+│   ├── vector_store.py           # ChromaDB build + retrieval
+│   ├── travel/
+│   │   └── travel_guidelines.txt # Travel underwriting rules
+│   └── motor/
+│       └── motor_guidelines.txt  # Motor underwriting rules
+├── agent/
+│   ├── extractor.py              # LLM risk field extraction
+│   ├── scorer.py                 # LLM risk scoring
+│   ├── decision.py               # LLM decision + letter generation
+│   └── underwriting_agent.py    # Main pipeline orchestrator
+├── data/
+│   └── sample_pdfs/             # Test PDFs
+├── requirements.txt
+├── .env.example
+└── .gitignore
 ```
 
 ---
@@ -59,150 +194,7 @@ PDF Upload
 | Vector database | ChromaDB |
 | Embeddings | OpenAI text-embedding-3-small |
 | PDF parsing | pdfplumber + PyPDF2 |
-| Frontend | Streamlit |
-| Language | Python 3.11+ |
+| Backend | FastAPI + Uvicorn |
+| Frontend | Vanilla HTML/CSS/JS |
 
 ---
-
-## Project structure
-
-```
-underwriting_agent/
-├── ingestion/
-│   ├── pdf_parser.py         # PDF text extraction + type detection
-│   └── text_cleaner.py       # Text normalisation
-├── rules/
-│   ├── vector_store.py       # ChromaDB build + retrieval
-│   ├── travel/
-│   │   └── travel_guidelines.txt
-│   └── motor/
-│       └── motor_guidelines.txt
-├── agent/
-│   ├── extractor.py          # LLM risk field extraction
-│   ├── scorer.py             # LLM risk scoring
-│   ├── decision.py           # LLM decision + letter generation
-│   └── underwriting_agent.py # Main pipeline orchestrator
-├── app/
-│   └── streamlit_app.py      # Streamlit UI
-├── tests/
-│   ├── test_extractor.py
-│   └── test_scorer.py
-├── requirements.txt
-└── .env.example
-```
-
----
-
-## Setup
-
-### 1. Clone and install
-
-```bash
-git clone https://github.com/yourusername/underwriting-agent.git
-cd underwriting-agent
-pip install -r requirements.txt
-```
-
-### 2. Set your API key
-
-```bash
-cp .env.example .env
-# Edit .env and add your OpenAI API key
-```
-
-### 3. Build the vector store (first time only)
-
-```bash
-python -c "from rules.vector_store import build_vector_store; build_vector_store()"
-```
-
-### 4. Run the app
-
-```bash
-streamlit run app/streamlit_app.py
-```
-
----
-
-## Example output
-
-Given a travel insurance application for a 72-year-old travelling to Thailand for 45 days with diabetes:
-
-```
-Decision: REFER
-Risk Score: 6/10
-
-Red flags:
-- Age 72 falls in 66-75 senior band (25% loading applies, senior UW review required)
-- Pre-existing condition: diabetes (20% medical loading, GP sign-off required)
-- Trip duration 45 days exceeds 30-day standard threshold (10% loading)
-
-Green flags:
-- Destination Thailand is Tier 2 (medium risk), not a conflict zone
-- Trip purpose is leisure (standard terms)
-
-Recommended loadings: +25% senior, +20% medical, +10% duration
-Referral reason: Applicant age 72 requires senior underwriter sign-off per Section 1
-```
-
----
-
-## Key concepts demonstrated
-
-- **Agentic AI**: Multi-step reasoning pipeline with distinct agent roles
-- **RAG**: Underwriting rules stored in a vector DB, retrieved per application
-- **Structured output**: GPT-4o returns validated JSON at each step
-- **Explainability**: Every decision traces back to a specific guideline
-- **Human-in-the-loop**: REFER decisions escalate to a human underwriter
-
----
-
-## Extensions (future work)
-
-- Add a telematics risk layer for motor insurance (real-time driving data)
-- Fine-tune an embedding model on insurance-specific documents
-- Add a second "adversarial" agent to challenge the first agent's decision
-- Integrate with a real policy admin system via API
-- Add a feedback loop where human decisions improve the model over time
-
----
-
-## FastAPI + GitHub Pages setup
-
-### Run the API locally
-
-```bash
-pip install -r requirements.txt
-
-# Build vector store (first time only)
-PYTHONPATH=. python -c "from rules.vector_store import build_vector_store; build_vector_store()"
-
-# Start the API
-PYTHONPATH=. uvicorn api.main:app --reload --port 8000
-```
-
-API will be live at `http://localhost:8000`
-Interactive docs at `http://localhost:8000/docs`
-
-### Host the frontend on GitHub Pages
-
-1. Push the repo to GitHub
-2. Go to Settings → Pages → Source: `main` branch → `/frontend` folder
-3. GitHub gives you a URL like `https://yourusername.github.io/underwriting-agent`
-4. Open `frontend/index.html`, set the API URL to your running backend
-5. Done — share the GitHub Pages link on your CV
-
-### Project structure (updated)
-
-```
-underwriting_agent/
-├── api/
-│   └── main.py               # FastAPI app
-├── frontend/
-│   └── index.html            # Static frontend (GitHub Pages)
-├── ingestion/                # PDF parsing
-├── rules/                    # Vector store + guidelines
-├── agent/                    # LLM pipeline
-├── data/sample_pdfs/         # Test PDFs
-└── requirements.txt
-```
