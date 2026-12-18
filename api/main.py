@@ -9,6 +9,7 @@ from fastapi import FastAPI, File, Header, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv()
 log = logging.getLogger(__name__)
@@ -16,6 +17,15 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / 'frontend' / 'dist'
 MAX_BYTES = 5 * 1024 * 1024
 app = FastAPI(title='Underwriting Copilot API', version='2.0.0')
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        os.getenv("FRONTEND_URL", "http://localhost:5173")
+    ],
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-Demo-Token"],
+)
 
 
 def live_enabled():
