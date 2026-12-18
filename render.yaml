@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: underwriting-copilot
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: ENABLE_LIVE_ASSESSMENT
+        value: "false"

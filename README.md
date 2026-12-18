@@ -1,200 +1,141 @@
-# AI Underwriting Agent
+# Underwriting Copilot — React + FastAPI
 
-An agentic AI system that automates insurance underwriting decisions for **travel** and **motor** applications using GPT-4o, LangChain, and RAG (Retrieval-Augmented Generation).
+A portfolio research prototype for travel and motor insurance document analysis. The original Python pipeline uses GPT-4o for structured extraction, retrieves guidelines from ChromaDB and produces an illustrative risk assessment and draft communication. React replaces the vanilla frontend.
 
-Upload a PDF application → get an instant **Accept / Refer / Decline** decision with a risk score, flags, and a plain-English letter to the applicant.
-
----
-
-## What it does
-
-1. **Ingests** a PDF insurance application form
-2. **Extracts** structured risk fields using GPT-4o (age, destination, claims history, convictions, etc.)
-3. **Retrieves** relevant underwriting guidelines from a vector database (ChromaDB) using RAG
-4. **Scores** the risk on a 1–10 scale with a breakdown of red and green flags
-5. **Decides** Accept / Refer / Decline based on the score and hard rule triggers
-6. **Generates** a plain-English decision rationale and a letter to the applicant
-
----
+**Synthetic cases only.** Not an insurance product, production decision engine, validated scoring system or automatic decision maker. Do not upload real applicant data or use the output to make or communicate decisions about people. The public demo uses four fixed illustrative responses; it does not run an LLM or analyse a document. The optional private mode calls the original pipeline and sends document-derived text to OpenAI. All outputs require human review. The confidence label is model-reported, not calibrated.
 
 ## Architecture
 
+```text
+React + Vite
+   |  GET /health (availability)
+   |  POST /assess?insurance_type=motor (multipart PDF, private token)
+FastAPI + Uvicorn
+   |  PDF extraction -> GPT-4o structured extraction
+   |  ChromaDB guideline retrieval + OpenAI embeddings
+   |  GPT-4o risk scoring -> GPT-4o recommendation + draft
+   +  structured JSON (risk fields, flags, missing information, retrieved rules)
 ```
-PDF Upload
-    │
-    ▼
-[Ingestion Layer]
-  pdf_parser.py      → Extract raw text from PDF
-  text_cleaner.py    → Normalise and truncate text
-    │
-    ▼
-[LLM Extraction]
-  agent/extractor.py → GPT-4o extracts structured JSON risk fields
-    │
-    ▼
-[RAG Rules Retrieval]
-  rules/vector_store.py → ChromaDB retrieves relevant guideline chunks
-    │
-    ▼
-[Risk Scoring]
-  agent/scorer.py    → GPT-4o reasons over fields + rules → score 1-10
-    │
-    ▼
-[Decision]
-  agent/decision.py  → GPT-4o produces Accept/Refer/Decline + letter
-    │
-    ▼
-[FastAPI]
-  api/main.py        → Serves the result as JSON
-    │
-    ▼
-[Frontend]
-  frontend/index.html → Displays decision, score, flags, letter
 
-```
-----
+Sample mode runs entirely in React, with no paid API calls. A single Docker container serves the React build and FastAPI on the same origin, avoiding CORS configuration. No API keys are included in the source or client bundle.
 
-## Prerequisites
+## Quick start (macOS / Linux)
 
-- Python 3.11+
-- An OpenAI API key (GPT-4o access) — get one at https://platform.openai.com
+Prerequisites: Node.js 22, npm, Python 3.11 recommended. Run from the extracted `Underwriting-Agent` directory.
 
----
-
-## Running locally
-
-### 1. Clone the repo
+Terminal 1 — optional demo backend:
 
 ```bash
-git clone https://github.com/username/underwriting-agent.git
-cd underwriting-agent/underwriting_agent
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-demo.txt
+python -m uvicorn api.main:app --reload --port 8000
 ```
 
-### 2. Create and activate a virtual environment
+Terminal 2 — frontend:
 
 ```bash
-python -m venv venv
-
-# Mac / Linux
-source venv/bin/activate
-
-# Windows
-venv\Scripts\activate
+cd frontend
+npm install
+npm run dev
 ```
 
-You should see (venv) in your terminal prompt.
+Open the local URL Vite prints (usually http://localhost:5173). Choose a sample case and click **View sample assessment**. You can use sample mode even with no backend running. For Windows, activate the environment using `.venv\Scripts\activate` in cmd or the appropriate PowerShell activation command.
 
-### 3. Install dependencies
+## Private live API testing (optional)
+
+Use **fictional documents only**. The included legacy sample PDFs contain realistic-looking contact information; verify that all fields are fictional or replace them with clearly anonymized samples before using or publishing them. Do not publish real applicant data. They are not included in the deployed Docker image.
+
+Stop the demo backend, activate the Python environment and run:
 
 ```bash
 pip install -r requirements.txt
-pip install langchain-text-splitters
-```
-
-### 4. Add your OpenAI API key
-
-```bash
 cp .env.example .env
-nano .env
+python -c 'import secrets; print(secrets.token_urlsafe(32))'
 ```
 
-Replace the placeholder with your real key:
+Edit `.env` locally (never commit it):
 
+```dotenv
+ENABLE_LIVE_ASSESSMENT=true
+OPENAI_API_KEY=your-real-server-side-key
+DEMO_ACCESS_TOKEN=your-random-token-at-least-24-characters
 ```
-OPENAI_API_KEY=sk-proj-xxxxxxxxxxxxxxxx
-```
 
-Save with Ctrl+O → Enter → Ctrl+X.
-
-Then export it for the current session:
+Then start the backend:
 
 ```bash
-export OPENAI_API_KEY="sk-proj-xxxxxxxxxxxxxxxx"
+python -m uvicorn api.main:app --reload --port 8000
 ```
 
-### 5. Build the vector store (one-time only)
-
-This indexes the underwriting guidelines into ChromaDB:
+The rule index is created on first retrieval. Optionally build it before the first request:
 
 ```bash
-PYTHONPATH=. python -c "from rules.vector_store import build_vector_store; build_vector_store()"
+python -c 'from rules.vector_store import build_vector_store; build_vector_store()'
 ```
 
-You should see: Vector store built: X rule chunks indexed.
+Refresh React. The Live API tab should now be enabled. Enter your private demo access token (not your OpenAI key), upload a synthetic PDF, select Auto detect / Motor / Travel, then run the assessment. The server receives `insurance_type` as a query parameter, not a multipart field. Each live run may incur multiple model and embedding charges. Configure project budgets and usage controls with OpenAI. The stop-waiting button only cancels browser waiting; it does not guarantee cancellation of backend processing or charges.
 
-### 6. Start the API
+## Deploy to Render (recommended portfolio demo)
+
+The included `render.yaml` and `Dockerfile` deploy the public, key-free demo by default. The lightweight image installs only demo dependencies. No API key is needed. To avoid publishing the original realistic-looking sample PDFs, review/anonymize them first or remove `data/sample_pdfs/` from the published repository; the React demo does not need them.
+
+1. Create a GitHub repo or update your existing Underwriting-Agent repo with these files. Do not overwrite its `.git` directory. Delete the old `frontend/index.html` content by replacing it with this project. Review the diff before pushing. Ensure `.env` and `node_modules` are not tracked.
+2. Push the changes to GitHub.
+3. Sign in to https://dashboard.render.com/ and connect GitHub.
+4. Choose **New > Blueprint**, select your repo and deploy the included `render.yaml`. Alternatively select **New > Web Service**, connect the repo, select Docker, set Dockerfile path to `./Dockerfile`, free plan, health check path `/health` and `ENABLE_LIVE_ASSESSMENT=false`.
+5. Open the URL Render assigns, typically `https://<service-name>.onrender.com`. Verify `/health` reports `live_enabled: false`; open the main page and try all four sample cases. Share this URL on your GitHub README or CV only after verifying it works.
+
+Render free web services may sleep when idle; the first visit can take about a minute. The free plan is for demos, not production. See https://render.com/docs/free and https://render.com/docs/docker.
+
+### Alternative: static frontend hosting
+
+For a public sample-only site with no backend or cold start, use Render Static Site (or another static host): root directory `frontend`, build command `npm install && npm run build`, publish directory `dist`. The health indicator will say Standalone demo. Live mode stays disabled. The public samples are fixtures, not a live AI demo.
+
+### Docker on your own computer
 
 ```bash
-PYTHONPATH=. uvicorn api.main:app --reload --port 8000
+docker build -t underwriting-copilot .
+docker run --rm -p 8000:8000 underwriting-copilot
 ```
 
-API is now running at http://localhost:8000
-Interactive docs at http://localhost:8000/docs
+Visit http://localhost:8000. For private local live mode, build with `--build-arg INSTALL_LIVE=true` and run using `--env-file .env`, binding only to localhost (`-p 127.0.0.1:8000:8000`). The default public Render image deliberately omits live dependencies. Do not simply turn on live mode on that image. A publicly accessible live service needs real authentication, upstream body-size/rate limits, privacy review, usage controls, validated rules and a larger compute plan; this prototype does not implement those production guarantees.
 
-### 7. Open the frontend
+## API
 
-Open frontend/index.html directly in your browser — no server needed.
+- `GET /health`: status and whether private live mode is configured.
+- `POST /assess?insurance_type=travel` (optional `insurance_type`): multipart `file`, header `X-Demo-Token`. Validates PDF header and 5 MB limit, returns structured assessment JSON. Disabled by default.
+- `GET /docs`: interactive API contract.
 
-Make sure the API URL field at the top shows http://localhost:8000.
+React renders extracted text as text rather than inserting arbitrary HTML. API internals and exceptions are not exposed to the browser. The backend's file-size check occurs after multipart parsing; it is not an upstream request-body limit. The app does not persist assessment results, but processing infrastructure and the model provider may retain data under their own policies. Do not use real personal data.
 
-Upload any PDF from data/sample_pdfs/ and click Run Underwriting Assessment.
+## Tests / build status
 
----
+```bash
+cd frontend
+npm test                 # Node built-in tests; no external npm dependencies required
+npm install
+npm run build            # Production bundle
+cd ..
+python -m pip install pytest httpx
+python -m pytest -q tests # Mocked backend contract tests; no OpenAI calls
+```
 
-## Test PDFs
-
-Four sample applications are included in data/sample_pdfs/:
-
-| File | Applicant | Key risk factors | Expected result |
-|---|---|---|---|
-| travel_accept.pdf | Emma Müller, 34 | Japan, 14 days, no conditions | ACCEPT |
-| travel_decline.pdf | Robert Bauer, 80 | Sudan, active cancer, surgery planned | DECLINE |
-| motor_accept.pdf | Sophie Wagner, 36 | VW Golf, 9yr NCD, garaged | ACCEPT |
-| motor_refer.pdf | Lukas Hoffmann, 22 | BMW, 1 claim, SP30 conviction | REFER |
-
----
+At packaging, 4 JS tests and 2 API tests passed; Python compilation also passed. The sandbox cannot access npm to install dependencies, so the production Vite build, browser rendering, Docker image build and real OpenAI calls have not been verified. No npm lockfile is included; run `npm install` and commit the resulting `package-lock.json` after successful local validation. The supplied dependency ranges are intended for Python 3.11 and should be locked after an integration test. No cloud deployment has been performed.
 
 ## Project structure
 
+```text
+api/main.py              FastAPI, private upload endpoint, static build serving
+frontend/src/main.jsx   React components and assessment workspace
+frontend/src/api.js     API integration, file validation and JSON export
+frontend/src/demo.js    Four clearly labelled fixed sample scenarios
+frontend/src/styles.css Responsive layout
+frontend/src/api.test.js Node unit tests
+agent/                   Original GPT-4o extraction, scoring and recommendation
+rules/                   Original retrieval logic and guideline examples
+ingestion/               Original PDF processing
+tests/test_api.py        API contract tests with mocked model pipeline
+Dockerfile               Multi-stage React + Python container
+render.yaml              Render public-demo deployment blueprint
 ```
-underwriting_agent/
-├── api/
-│   └── main.py                   # FastAPI backend
-├── frontend/
-│   └── index.html                # Static frontend (works on GitHub Pages)
-├── ingestion/
-│   ├── pdf_parser.py             # PDF text extraction + type detection
-│   └── text_cleaner.py           # Text normalisation
-├── rules/
-│   ├── vector_store.py           # ChromaDB build + retrieval
-│   ├── travel/
-│   │   └── travel_guidelines.txt # Travel underwriting rules
-│   └── motor/
-│       └── motor_guidelines.txt  # Motor underwriting rules
-├── agent/
-│   ├── extractor.py              # LLM risk field extraction
-│   ├── scorer.py                 # LLM risk scoring
-│   ├── decision.py               # LLM decision + letter generation
-│   └── underwriting_agent.py    # Main pipeline orchestrator
-├── data/
-│   └── sample_pdfs/             # Test PDFs
-├── requirements.txt
-├── .env.example
-└── .gitignore
-```
-
----
-
-## Tech stack
-
-| Component | Technology |
-|---|---|
-| LLM | GPT-4o (OpenAI) |
-| Orchestration | LangChain |
-| Vector database | ChromaDB |
-| Embeddings | OpenAI text-embedding-3-small |
-| PDF parsing | pdfplumber + PyPDF2 |
-| Backend | FastAPI + Uvicorn |
-| Frontend | Vanilla HTML/CSS/JS |
-
----

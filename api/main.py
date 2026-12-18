@@ -1,104 +1,84 @@
-import sys
-import os
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from fastapi import FastAPI, UploadFile, File, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+"""Same-origin React app and private, synthetic-only assessment API."""
 import io
+import logging
+import os
+import secrets
+from pathlib import Path
 from dotenv import load_dotenv
-
-from agent.underwriting_agent import run_underwriting_agent
+from fastapi import FastAPI, File, Header, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 load_dotenv()
-
-app = FastAPI(
-    title="AI Underwriting Agent API",
-    description="LLM-powered underwriting assessment for travel and motor insurance",
-    version="1.0.0"
-)
-
-# Allow GitHub Pages frontend to call this API
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+log = logging.getLogger(__name__)
+ROOT = Path(__file__).resolve().parents[1]
+DIST = ROOT / 'frontend' / 'dist'
+MAX_BYTES = 5 * 1024 * 1024
+app = FastAPI(title='Underwriting Copilot API', version='2.0.0')
 
 
-@app.get("/")
-def root():
-    return {
-        "name": "AI Underwriting Agent",
-        "version": "1.0.0",
-        "status": "running",
-        "endpoints": {
-            "assess": "POST /assess — upload a PDF and get an underwriting decision",
-            "health": "GET /health — check API status",
-            "docs": "GET /docs — interactive API docs"
-        }
-    }
+def live_enabled():
+    return (os.getenv('ENABLE_LIVE_ASSESSMENT', '').lower() == 'true'
+            and bool(os.getenv('OPENAI_API_KEY'))
+            and len(os.getenv('DEMO_ACCESS_TOKEN', '')) >= 24)
 
 
-@app.get("/health")
+@app.get('/health')
 def health():
-    return {"status": "ok"}
+    return {'status': 'ok', 'live_enabled': live_enabled()}
 
 
-@app.post("/assess")
-async def assess(
-    file: UploadFile = File(...),
-    insurance_type: str = None
-):
-    """
-    Upload a travel or motor insurance application PDF.
-    Returns a full underwriting decision with risk score,
-    red/green flags, conditions, and a letter to the applicant.
-    """
-    # Validate file type
-    if not file.filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="Only PDF files are accepted.")
+@app.get('/')
+def root():
+    if (DIST / 'index.html').is_file():
+        return FileResponse(DIST / 'index.html')
+    return {'name': 'Underwriting Copilot', 'status': 'running', 'docs': '/docs',
+            'frontend': 'Run npm run dev in frontend, or build frontend/dist.'}
 
-    # Validate insurance_type if provided
-    if insurance_type and insurance_type not in ("travel", "motor"):
-        raise HTTPException(status_code=400, detail="insurance_type must be 'travel' or 'motor'.")
 
+@app.post('/assess')
+async def assess(file: UploadFile = File(...),
+                 insurance_type: str | None = Query(default=None),
+                 x_demo_token: str | None = Header(default=None)):
+    # No public paid model endpoint by default. Only enable for private testing.
     try:
-        contents = await file.read()
-        pdf_file = io.BytesIO(contents)
+        if not live_enabled():
+            raise HTTPException(503, 'Live assessment disabled; use the sample demo.')
+        if not secrets.compare_digest((x_demo_token or '').encode(), os.environ['DEMO_ACCESS_TOKEN'].encode()):
+            raise HTTPException(401, 'Invalid private demo access token.')
+        if insurance_type not in (None, 'travel', 'motor'):
+            raise HTTPException(400, 'Insurance type must be travel or motor.')
+        if not (file.filename or '').lower().endswith('.pdf'):
+            raise HTTPException(400, 'Only PDF files are accepted.')
+        contents = await file.read(MAX_BYTES + 1)
+        if len(contents) > MAX_BYTES:
+            raise HTTPException(413, 'PDF exceeds the 5 MB limit.')
+        if not contents.startswith(b'%PDF-'):
+            raise HTTPException(400, 'File does not have a valid PDF header.')
+        # Lazy imports let public demo mode run without model credentials or loading Chroma.
+        from agent.underwriting_agent import run_underwriting_agent
+        result = await run_in_threadpool(run_underwriting_agent, io.BytesIO(contents), insurance_type_override=insurance_type)
+        scoring = result.scoring_result
+        decision = result.decision_result
+        return {'status': 'success', 'filename': Path(file.filename).name,
+                'insurance_type': result.insurance_type, 'decision': result.decision,
+                'risk_score': result.risk_score, 'risk_fields': result.risk_fields,
+                'scoring': {k: scoring.get(k, [] if k != 'confidence' else '') for k in ('green_flags','red_flags','recommended_loadings','confidence','missing_information')},
+                'decision_detail': {'rationale': decision.get('decision_rationale',''), 'conditions': decision.get('conditions',[]), 'recommended_loadings': decision.get('recommended_loadings',[]), 'referral_reason': decision.get('referral_reason')},
+                'retrieved_rules': result.relevant_rules,
+                'letter_to_applicant': result.letter}
+    except HTTPException:
+        raise
+    except ValueError:
+        raise HTTPException(422, 'Unable to process this PDF. Check that it contains selectable application text.')
+    except Exception:
+        log.error('Assessment failed; check model configuration and service availability.')
+        raise HTTPException(500, 'Assessment failed. Check backend configuration or try again.')
+    finally:
+        await file.close()
 
-        result = run_underwriting_agent(
-            pdf_file,
-            insurance_type_override=insurance_type
-        )
 
-        return JSONResponse(content={
-            "status": "success",
-            "filename": file.filename,
-            "insurance_type": result.insurance_type,
-            "decision": result.decision,
-            "risk_score": result.risk_score,
-            "risk_fields": result.risk_fields,
-            "scoring": {
-                "green_flags": result.scoring_result.get("green_flags", []),
-                "red_flags": result.scoring_result.get("red_flags", []),
-                "recommended_loadings": result.scoring_result.get("recommended_loadings", []),
-                "confidence": result.scoring_result.get("confidence", ""),
-                "missing_information": result.scoring_result.get("missing_information", []),
-            },
-            "decision_detail": {
-                "rationale": result.decision_result.get("decision_rationale", ""),
-                "conditions": result.decision_result.get("conditions", []),
-                "recommended_loadings": result.decision_result.get("recommended_loadings", []),
-                "referral_reason": result.decision_result.get("referral_reason", None),
-            },
-            "letter_to_applicant": result.letter,
-        })
-
-    except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Internal error: {str(e)}")
+# Vite's built assets are served by FastAPI in a single Docker deployment.
+if (DIST / 'assets').is_dir():
+    app.mount('/assets', StaticFiles(directory=DIST / 'assets'), name='assets')
