@@ -20,11 +20,12 @@ app = FastAPI(title='Underwriting Copilot API', version='2.0.0')
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        os.getenv("FRONTEND_URL", "http://localhost:5173")
+        "https://underwriting-agent-steel.vercel.app",
+        "http://localhost:5173",
     ],
     allow_credentials=False,
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "X-Demo-Token"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
