@@ -1,4 +1,4 @@
-# Underwriting Copilot — React + FastAPI
+# Underwriting Copilot 
 
 A portfolio research prototype for travel and motor insurance document analysis. The original Python pipeline uses GPT-4o for structured extraction, retrieves guidelines from ChromaDB and produces an illustrative risk assessment and draft communication. React replaces the vanilla frontend.
 
